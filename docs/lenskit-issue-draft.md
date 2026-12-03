@@ -3,16 +3,38 @@
 > **Catatan untuk pengirim (hapus sebelum kirim):**
 > - Kirim sebagai issue / Discussion di `lenskit/lkpy`, **bukan** PR. PR hanya
 >   setelah maintainer merespons positif (CLAUDE.md §8, §10).
-> - Isi `<LINK-REPO>` dengan URL repo `gmcc` yang publik. Benchmark harus
->   bisa dijalankan orang lain, jadi repo-nya perlu publik dulu.
-> - Cek dulu apakah lkpy punya template issue atau lebih suka GitHub
->   Discussions untuk usulan fitur.
+> - Link repo sudah diisi dengan `https://github.com/mie-intel/gmcc` (publik,
+>   branch `master`). Pastikan CI di sana hijau sebelum kirim.
+> - Tempat kirim: README lkpy menunjuk dua jalur, yaitu issue tracker
+>   (https://github.com/lenskit/lkpy/issues) dan Discussions organisasi
+>   (https://github.com/orgs/lenskit/discussions). Usulan fitur yang masih
+>   minta pendapat lebih cocok di Discussions, sedangkan issue cocok kalau
+>   sudah siap dikerjakan. Saranku: Discussions (kategori Ideas, kalau ada).
+>   Cek juga apakah issue tracker punya template.
 > - Semua angka berasal dari `benchmarks/movielens100k/results/folds-full.csv`.
 >   Kalau benchmark diulang, perbarui angkanya. Nama model di benchmark:
 >   `itemknn` = `itemknn`, `gmcc` = `gmcc-itemknn`, `globalcos` =
 >   `globalcos+itemmean`, μ-prediction = `gmcc-sim+mupred`.
 > - Sebelum kirim, putuskan apakah author makalah (Slamet Wiyono) ikut
 >   di-mention atau cukup disitasi.
+> - CONTRIBUTING lkpy mewajibkan pengungkapan penggunaan AI. Paragraf
+>   "Disclosure" di akhir issue sudah disiapkan. Kalimat "I reviewed the code
+>   and results" hanya boleh dipertahankan kalau memang sudah kamu review.
+> - Paket belum ada di PyPI, jadi issue menulis "installable from the
+>   repository". Kalau 0.1.0 sudah rilis duluan, ganti ke `pip install gmcc[lenskit]`.
+> - **Untuk tahap PR nanti** (CONTRIBUTING lkpy):
+>   - Setiap commit yang dibantu agen wajib punya trailer, misalnya
+>     `Assisted-By: Claude Code 2.1.335 (Claude Opus 5.5)`. Ini menggantikan
+>     trailer `Co-Authored-By` yang dipakai di repo kita.
+>   - Deskripsi PR juga harus mengungkapkan penggunaan agen/LLM.
+>   - Setup: fork, lalu `uv sync` dan `uv run prek install` (atau pakai
+>     devcontainer). Butuh compiler Rust + C karena paketnya ada bagian Rust,
+>     walaupun opsi (1) cukup mengubah Python (`_center_ratings`) saja.
+>   - Test: `uv run just test`. Hook `prek` menangani format Python/Rust, Ruff,
+>     dan Clippy. Alur kerja ada di wiki: https://github.com/lenskit/lkpy/wiki/DevWorkflow
+>   - Docstring gaya Google (Sphinx Napoleon) untuk semua API publik.
+>   - Behaviour test wajib; property test Hypothesis dianjurkan untuk fungsi inti.
+>   - Pesan commit: ringkasan satu baris, baris kosong, lalu penjelasan.
 
 ---
 
@@ -48,7 +70,8 @@ the shapes below you'd prefer.
 
 ## Benchmark (MovieLens 100K)
 
-Reproducible script: `<LINK-REPO>/tree/main/benchmarks/movielens100k`. It uses
+Reproducible script:
+https://github.com/mie-intel/gmcc/tree/master/benchmarks/movielens100k. It uses
 only public LensKit APIs (`crossfold_users`, `topn_pipeline`, `RunAnalysis`,
 `RMSE`/`MAE`/`NDCG`).
 
@@ -127,10 +150,16 @@ global centring: at *f* = 0.1 it is 0.771 vs 0.741 for stock.
    pipeline pre-normalises rows before the pairwise products. It captures the
    stronger sparse-data effect, at the cost of more code.
 3. **Neither in core.** GMCC is already available as a third-party LensKit
-   scorer, `gmcc.lenskit.GMCCItemKNNScorer` (`pip install gmcc[lenskit]`,
-   `<LINK-REPO>`), built on the public `Component` / `Trainable` API. A
+   scorer, `gmcc.lenskit.GMCCItemKNNScorer`
+   (https://github.com/mie-intel/gmcc; installable from the repository, PyPI
+   release pending), built on the public `Component` / `Trainable` API. A
    pointer in the docs would be enough.
 
 I'm happy to prepare a PR for (1) — or (2) if you think it's worthwhile —
 following the project's conventions: Pydantic config, tests, docs and
 changelog. Feedback on whether this belongs in LensKit at all is welcome too.
+
+**Disclosure:** the `gmcc` package, the benchmark code and this write-up were
+prepared with the help of a coding agent (Claude Code with Claude Opus 5.5).
+I reviewed the code and results. Any PR would follow the `Assisted-By`
+trailer policy in CONTRIBUTING.

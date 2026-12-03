@@ -17,6 +17,11 @@ The dataset is not committed. It is downloaded from GroupLens and used under
 their terms (research use, no redistribution). Cite F. M. Harper and J. A.
 Konstan, *The MovieLens Datasets: History and Context*, ACM TiiS 5(4), 2015.
 
+The evaluation runs on LensKit for Python. If you use these results, also
+cite M. D. Ekstrand, *LensKit for Python: Next-Generation Software for
+Recommender Systems Experiments*, CIKM '20,
+[doi:10.1145/3340531.3412778](https://doi.org/10.1145/3340531.3412778).
+
 Outputs:
 - `results/folds-full.csv`: one row per fold, sparsity level and model.
 - `results/summary-full.md`: mean ± std over folds, plus the environment.
