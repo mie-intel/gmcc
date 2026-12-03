@@ -22,6 +22,7 @@ data/raw/
 # Development
 .claude/
 CLAUDE.md
+TODO.md
 
 # Superpowers process artifacts (design docs, plans, execution ledger)
 docs/superpowers/
