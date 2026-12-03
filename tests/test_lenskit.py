@@ -3,11 +3,11 @@
 # Skipped entirely when lenskit is not installed, so the core test suite runs
 # without the heavy optional dependency.
 import numpy as np
-import pandas as pd
 import pytest
 
 pytest.importorskip("lenskit")
 
+import pandas as pd  # installed with lenskit; not a core dependency
 from lenskit.data import ItemList, RecQuery, from_interactions_df
 from pydantic import ValidationError
 

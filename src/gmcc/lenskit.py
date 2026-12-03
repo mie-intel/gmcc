@@ -24,15 +24,17 @@ import numpy as np
 from lenskit.data import Dataset, ItemList, QueryInput, RecQuery, Vocabulary
 from lenskit.pipeline import Component
 from lenskit.training import Trainable, TrainingOptions
-from pydantic import AliasChoices, BaseModel, Field, PositiveInt
+from pydantic import AliasChoices, BaseModel, ConfigDict, Field, PositiveInt
 
 import gmcc
 
 __all__ = ["GMCCItemKNNConfig", "GMCCItemKNNScorer"]
 
 
-class GMCCItemKNNConfig(BaseModel, extra="forbid"):
+class GMCCItemKNNConfig(BaseModel):
     """Configuration for :class:`GMCCItemKNNScorer`."""
+
+    model_config = ConfigDict(extra="forbid")
 
     max_nbrs: PositiveInt = Field(
         20, validation_alias=AliasChoices("max_nbrs", "nnbrs", "k")

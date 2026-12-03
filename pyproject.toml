@@ -80,8 +80,14 @@ ignore_missing_imports = true
 # lenskit is an optional dependency (gmcc[lenskit]); typecheck gmcc.lenskit
 # even when it is not installed (e.g. the core CI job).
 [[tool.mypy.overrides]]
-module = ["lenskit.*"]
+module = ["lenskit.*", "pydantic", "pydantic.*"]
 ignore_missing_imports = true
+
+# Without the extra installed, LensKit/Pydantic base classes resolve to Any;
+# allow subclassing them in the integration module only.
+[[tool.mypy.overrides]]
+module = ["gmcc.lenskit"]
+disallow_subclassing_any = false
 
 [tool.coverage.run]
 source = ["gmcc"]
