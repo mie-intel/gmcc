@@ -9,7 +9,7 @@ import pytest
 pytest.importorskip("lenskit")
 
 import gmcc
-from lenskit.data import from_interactions_df
+from lenskit.data import ItemList, RecQuery, from_interactions_df
 
 from gmcc.lenskit import GMCCItemKNNConfig, GMCCItemKNNScorer
 
@@ -67,3 +67,71 @@ def test_implicit_feedback_rejected():
     s = GMCCItemKNNScorer(GMCCItemKNNConfig(feedback="implicit"))
     with pytest.raises(NotImplementedError):
         s.train(ds)
+
+
+def test_single_positive_neighbor_returns_that_rating():
+    # hand-set 2-item similarity: item 2 ~ item 1, sim = +0.8.
+    s = GMCCItemKNNScorer(GMCCItemKNNConfig(min_nbrs=1))
+    s.train(_toy_dataset())
+    s.sim_ = np.zeros_like(s.sim_)
+    i1 = s.items.number(1)
+    i2 = s.items.number(2)
+    s.sim_[i2, i1] = 0.8
+    s.global_mean_ = 3.0
+    hist = ItemList(item_ids=[1], rating=[5.0])
+    q = RecQuery(user_id=99, history_items=hist)
+    out = s(q, ItemList(item_ids=[2]))
+    # mu + 0.8*(5-3)/0.8 = 3 + 2 = 5
+    assert out.scores()[0] == pytest.approx(5.0)
+
+
+def test_no_usable_neighbors_scores_nan():
+    s = GMCCItemKNNScorer(GMCCItemKNNConfig())
+    s.train(_toy_dataset())
+    s.sim_ = np.zeros_like(s.sim_)  # no neighbours anywhere
+    s.global_mean_ = 3.0
+    hist = ItemList(item_ids=[1], rating=[5.0])
+    q = RecQuery(user_id=99, history_items=hist)
+    out = s(q, ItemList(item_ids=[2]))
+    assert np.isnan(out.scores()[0])
+
+
+def test_empty_history_scores_nan():
+    s = GMCCItemKNNScorer(GMCCItemKNNConfig())
+    s.train(_toy_dataset())
+    q = RecQuery(user_id=99, history_items=ItemList(item_ids=[]))
+    out = s(q, ItemList(item_ids=[1, 2]))
+    assert np.isnan(out.scores()).all()
+
+
+def test_unknown_target_and_unknown_history_score_nan():
+    s = GMCCItemKNNScorer(GMCCItemKNNConfig())
+    s.train(_toy_dataset())
+    s.global_mean_ = 3.0
+    # history item 999 unknown -> no usable neighbours -> NaN for any target
+    q = RecQuery(user_id=99, history_items=ItemList(item_ids=[999], rating=[5.0]))
+    out = s(q, ItemList(item_ids=[1, 12345]))
+    assert np.isnan(out.scores()).all()
+
+
+def test_rated_target_excludes_self_via_zero_diagonal():
+    s = GMCCItemKNNScorer(GMCCItemKNNConfig(min_nbrs=1))
+    s.train(_toy_dataset())
+    assert np.allclose(np.diag(s.sim_), 0.0)  # self never a neighbour
+
+
+def test_max_nbrs_caps_neighbors_used():
+    s = GMCCItemKNNScorer(GMCCItemKNNConfig(max_nbrs=1, min_nbrs=1))
+    s.train(_toy_dataset())
+    s.sim_ = np.zeros_like(s.sim_)
+    i1 = s.items.number(1)
+    i2 = s.items.number(2)
+    i3 = s.items.number(3)
+    s.sim_[i3, i1] = 0.9  # strongest
+    s.sim_[i3, i2] = 0.1
+    s.global_mean_ = 3.0
+    hist = ItemList(item_ids=[1, 2], rating=[5.0, 1.0])
+    q = RecQuery(user_id=99, history_items=hist)
+    out = s(q, ItemList(item_ids=[3]))
+    # only top-1 neighbour (item 1) used: 3 + 0.9*(5-3)/0.9 = 5
+    assert out.scores()[0] == pytest.approx(5.0)

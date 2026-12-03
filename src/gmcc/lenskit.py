@@ -20,7 +20,7 @@ from __future__ import annotations
 from typing import Literal
 
 import numpy as np
-from lenskit.data import Dataset, ItemList, Vocabulary
+from lenskit.data import Dataset, ItemList, QueryInput, RecQuery, Vocabulary
 from lenskit.pipeline import Component
 from lenskit.training import Trainable, TrainingOptions
 from pydantic import AliasChoices, BaseModel, Field, PositiveInt
@@ -126,5 +126,55 @@ class GMCCItemKNNScorer(Component[ItemList], Trainable):
         self.global_mean_ = float(mu)
         self.sim_ = sim
 
-    def __call__(self, query: object, items: ItemList) -> ItemList:  # noqa: D102
-        raise NotImplementedError
+    def __call__(self, query: QueryInput, items: ItemList) -> ItemList:
+        """Score ``items`` for the user described by ``query``.
+
+        The query must carry the user's rating history (directly, or via a
+        history-lookup component upstream in a pipeline). Items with fewer than
+        ``min_nbrs`` usable neighbours, and items unknown to the model, score
+        ``NaN``. Cost is O(n_targets * |history|).
+        """
+        query = RecQuery.create(query)
+        n = len(items)
+        scores = np.full(n, np.nan, dtype=np.float64)
+
+        ratings = query.query_items
+        if ratings is None or len(ratings) == 0:
+            return ItemList(items, scores=scores)
+
+        ri_nums = ratings.numbers(vocabulary=self.items, missing="negative")
+        ri_vals = ratings.field("rating", "numpy")
+        if ri_vals is None:
+            return ItemList(items, scores=scores)
+
+        valid = ri_nums >= 0
+        ri_nums = ri_nums[valid]
+        if ri_nums.size == 0:
+            return ItemList(items, scores=scores)
+        ri_centered = ri_vals[valid].astype(np.float64) - self.global_mean_
+
+        ti_nums = items.numbers(vocabulary=self.items, missing="negative")
+        mu = self.global_mean_
+        max_nbrs = self.config.max_nbrs
+        min_nbrs = self.config.min_nbrs
+
+        for idx in range(n):
+            t = ti_nums[idx]
+            if t < 0:
+                continue
+            sims = self.sim_[t, ri_nums]
+            nz = sims != 0.0
+            s_nz = sims[nz]
+            if s_nz.size < min_nbrs:
+                continue
+            r_nz = ri_centered[nz]
+            if s_nz.size > max_nbrs:
+                top = np.argpartition(s_nz, s_nz.size - max_nbrs)[-max_nbrs:]
+                s_nz = s_nz[top]
+                r_nz = r_nz[top]
+            denom = np.abs(s_nz).sum()
+            if denom == 0.0:
+                continue
+            scores[idx] = mu + float((s_nz * r_nz).sum() / denom)
+
+        return ItemList(items, scores=scores)
