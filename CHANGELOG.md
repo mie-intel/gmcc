@@ -18,5 +18,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   edge-case tests.
 - Packaging: `pyproject.toml` (hatchling), typing marker `py.typed`, ruff,
   mypy, pytest + doctest, CI.
+- `gmcc.lenskit.GMCCItemKNNScorer` — item-based LensKit scorer using GMCC
+  similarity and global-μ-centered prediction, behind the optional
+  `gmcc[lenskit]` extra. `import gmcc` stays free of `lenskit`/`torch`.
 
 [Unreleased]: https://github.com/ocsmartboy/gmcc

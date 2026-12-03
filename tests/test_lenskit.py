@@ -8,19 +8,25 @@ import pytest
 
 pytest.importorskip("lenskit")
 
-import gmcc
 from lenskit.data import ItemList, RecQuery, from_interactions_df
+from pydantic import ValidationError
 
+import gmcc
 from gmcc.lenskit import GMCCItemKNNConfig, GMCCItemKNNScorer
 
 
 def _toy_dataset():
     # users 1..4 rate items 1..3; some entries missing.
     rows = [
-        (1, 1, 5.0), (1, 2, 3.0), (1, 3, 2.0),
-        (2, 1, 4.0), (2, 2, 3.0),
-        (3, 2, 2.0), (3, 3, 5.0),
-        (4, 1, 1.0), (4, 3, 4.0),
+        (1, 1, 5.0),
+        (1, 2, 3.0),
+        (1, 3, 2.0),
+        (2, 1, 4.0),
+        (2, 2, 3.0),
+        (3, 2, 2.0),
+        (3, 3, 5.0),
+        (4, 1, 1.0),
+        (4, 3, 4.0),
     ]
     df = pd.DataFrame(rows, columns=["user_id", "item_id", "rating"])
     return from_interactions_df(df)
@@ -37,7 +43,7 @@ def test_config_defaults_and_alias():
 
 
 def test_config_forbids_unknown_field():
-    with pytest.raises(Exception):
+    with pytest.raises(ValidationError):
         GMCCItemKNNConfig(bogus=1)
 
 

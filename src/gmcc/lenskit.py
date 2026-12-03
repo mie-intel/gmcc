@@ -95,7 +95,11 @@ class GMCCItemKNNScorer(Component[ItemList], Trainable):
     def is_trained(self) -> bool:
         return hasattr(self, "sim_")
 
-    def train(self, data: Dataset, options: TrainingOptions = TrainingOptions()) -> None:
+    def train(
+        self,
+        data: Dataset,
+        options: TrainingOptions = TrainingOptions(),  # noqa: B008
+    ) -> None:
         if not self.config.explicit:
             raise NotImplementedError("implicit feedback is not supported")
 
