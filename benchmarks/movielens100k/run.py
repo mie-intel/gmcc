@@ -20,7 +20,10 @@ Protocol (fixed, reproducible):
     centring, co-observed denominator, global-mean prediction baseline);
   - ``gmcc-sim+itemmean``: diagnostic ablation (``ablations.py``, not part
     of the package): GMCC similarity with stock item-kNN's item-mean
-    prediction, isolating the similarity measure from the baseline change.
+    prediction, isolating the similarity measure from the baseline change;
+  - ``globalcos+itemmean``: diagnostic ablation: global-mean-centred cosine
+    over *full* vectors (a minimal ``center="global"``, not GMCC) with
+    item-mean prediction.
 
 * Metrics:
 
@@ -52,7 +55,10 @@ from pathlib import Path
 
 import numpy as np
 import pandas as pd
-from ablations import GMCCSimItemMeanPred  # benchmark-only diagnostic
+from ablations import (  # benchmark-only diagnostic
+    GlobalCosItemMeanPred,
+    GMCCSimItemMeanPred,
+)
 from lenskit.basic import BiasScorer
 from lenskit.batch import BatchPipelineRunner
 from lenskit.data import Dataset, from_interactions_df, load_movielens
@@ -85,8 +91,16 @@ MODELS: dict[str, Callable[[], Component]] = {
     "gmcc-sim+itemmean": lambda: GMCCSimItemMeanPred(
         max_nbrs=K, min_sim=MIN_SIM, feedback="explicit"
     ),
+    "globalcos+itemmean": lambda: GlobalCosItemMeanPred(
+        max_nbrs=K, min_sim=MIN_SIM, feedback="explicit"
+    ),
 }
-KNN_MODELS = ("itemknn", "gmcc-itemknn", "gmcc-sim+itemmean")
+KNN_MODELS = (
+    "itemknn",
+    "gmcc-itemknn",
+    "gmcc-sim+itemmean",
+    "globalcos+itemmean",
+)
 
 
 def thin(train: Dataset, frac: float, rng: np.random.Generator) -> Dataset:

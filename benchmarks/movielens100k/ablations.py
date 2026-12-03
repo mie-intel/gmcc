@@ -80,3 +80,41 @@ class GMCCSimItemMeanPred(GMCCItemKNNScorer):
                 (s_nz * r_nz).sum() / np.abs(s_nz).sum()
             )
         return ItemList(items, scores=scores)
+
+
+class GlobalCosItemMeanPred(GMCCSimItemMeanPred):
+    """Global-mean-centred *full-vector* cosine, item-mean prediction.
+
+    What a minimal ``center="global"`` option in LensKit's item-kNN would
+    compute if only the similarity's centring changed: subtract ``mu`` from
+    the stored ratings, then take cosine over full item vectors (unrated
+    entries contribute 0 to the norms), as stock does with item means. This
+    is **not** GMCC: GMCC's denominator uses only co-observed users
+    (``I_uv``). Prediction keeps stock's item-mean baseline. Diagnostic only.
+    """
+
+    def train(
+        self,
+        data: Dataset,
+        options: TrainingOptions = TrainingOptions(),  # noqa: B008
+    ) -> None:
+        rmat = data.interactions().matrix().scipy("rating", layout="csr")
+        x = rmat.tocsc().astype(np.float64)
+        mu = float(x.data.mean())
+        counts = np.diff(x.indptr)
+        means = np.zeros(len(counts), dtype=np.float64)
+        np.divide(
+            np.asarray(x.sum(axis=0)).ravel(), counts, out=means, where=counts > 0
+        )
+        x.data -= mu
+        norms = np.sqrt(np.asarray(x.multiply(x).sum(axis=0)).ravel())
+        norms[norms == 0] = 1.0
+        sim = (x.T @ x).toarray() / np.outer(norms, norms)
+        np.fill_diagonal(sim, 0.0)
+        sim = np.clip(sim, -1.0, 1.0)
+        sim[sim < self.config.min_sim] = 0.0
+
+        self.items = data.items
+        self.global_mean_ = mu
+        self.item_means_ = means
+        self.sim_ = sim
