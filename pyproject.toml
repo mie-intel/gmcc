@@ -41,7 +41,7 @@ dependencies = [
 
 [project.optional-dependencies]
 # Phase 3: LensKit integration (gmcc.lenskit). Pinned once implemented.
-lenskit = ["lenskit"]
+lenskit = ["lenskit>=2026.5"]
 test = ["pytest>=8", "hypothesis>=6"]
 dev = ["ruff", "mypy", "pytest>=8", "hypothesis>=6"]
 
@@ -75,6 +75,12 @@ warn_unused_ignores = true
 
 [[tool.mypy.overrides]]
 module = ["scipy.*"]
+ignore_missing_imports = true
+
+# lenskit is an optional dependency (gmcc[lenskit]); typecheck gmcc.lenskit
+# even when it is not installed (e.g. the core CI job).
+[[tool.mypy.overrides]]
+module = ["lenskit.*"]
 ignore_missing_imports = true
 
 [tool.coverage.run]
