@@ -15,8 +15,8 @@
 >   Kalau benchmark diulang, perbarui angkanya. Nama model di benchmark:
 >   `itemknn` = `itemknn`, `gmcc` = `gmcc-itemknn`, `globalcos` =
 >   `globalcos+itemmean`, μ-prediction = `gmcc-sim+mupred`.
-> - Sebelum kirim, putuskan apakah author makalah (Slamet Wiyono) ikut
->   di-mention atau cukup disitasi.
+> - Pak Slamet di-mention sebagai `@ocsmartboy` (keputusan pengguna,
+>   2026-12-03).
 > - CONTRIBUTING lkpy mewajibkan pengungkapan penggunaan AI. Paragraf
 >   "Disclosure" di akhir issue sudah disiapkan. Kalimat "I reviewed the code
 >   and results" hanya boleh dipertahankan kalau memang sudah kamu review.
@@ -53,6 +53,9 @@ measure designed for sparse data:
 > mean-centered correlation: A variance-reduced and theoretically grounded
 > similarity measure for sparse data environments. *Information Sciences*,
 > 749, 123502. https://doi.org/10.1016/j.ins.2026.123502
+
+cc @ocsmartboy (Slamet Wiyono, first author of the paper and of the reference
+implementation, https://github.com/ocsmartboy/gmcc).
 
 Pearson-style centring uses each entity's own mean. With few ratings that
 mean is a noisy estimate. GMCC centres every rating on a single global mean μ
