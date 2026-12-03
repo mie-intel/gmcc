@@ -19,10 +19,11 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Packaging: `pyproject.toml` (hatchling), typing marker `py.typed`, ruff,
   mypy, pytest + doctest, CI.
 - `gmcc.lenskit.GMCCItemKNNScorer` — item-based LensKit scorer using GMCC
-  similarity and global-μ-centered prediction, behind the optional
+  similarity and stock item-kNN's item-mean-centred prediction, behind the optional
   `gmcc[lenskit]` extra. `import gmcc` stays free of `lenskit`/`torch`.
 - Reproducible MovieLens 100K benchmark (`benchmarks/movielens100k/`):
   GMCC item-kNN vs LensKit's stock `ItemKNNScorer`, 5-fold, four sparsity
-  levels, with a diagnostic ablation separating similarity from prediction.
+  levels, with diagnostic ablations (global-mean prediction; global-centred
+  full-vector cosine, i.e. a minimal `center="global"`).
 
 [Unreleased]: https://github.com/ocsmartboy/gmcc

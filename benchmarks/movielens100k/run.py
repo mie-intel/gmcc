@@ -16,11 +16,12 @@ Protocol (fixed, reproducible):
   - ``bias``: :class:`lenskit.basic.BiasScorer` (reference floor);
   - ``itemknn``: :class:`lenskit.knn.ItemKNNScorer` (item-mean-centred
     cosine on full vectors);
-  - ``gmcc-itemknn``: :class:`gmcc.lenskit.GMCCItemKNNScorer` (global-mean
-    centring, co-observed denominator, global-mean prediction baseline);
-  - ``gmcc-sim+itemmean``: diagnostic ablation (``ablations.py``, not part
-    of the package): GMCC similarity with stock item-kNN's item-mean
-    prediction, isolating the similarity measure from the baseline change;
+  - ``gmcc-itemknn``: :class:`gmcc.lenskit.GMCCItemKNNScorer` (GMCC
+    similarity: global-mean centring, co-observed denominator; item-mean
+    prediction as stock, so only the similarity differs);
+  - ``gmcc-sim+mupred``: diagnostic ablation (``ablations.py``, not part of
+    the package): GMCC similarity with prediction centred on the global mean
+    instead of item means;
   - ``globalcos+itemmean``: diagnostic ablation: global-mean-centred cosine
     over *full* vectors (a minimal ``center="global"``, not GMCC) with
     item-mean prediction.
@@ -57,7 +58,7 @@ import numpy as np
 import pandas as pd
 from ablations import (  # benchmark-only diagnostic
     GlobalCosItemMeanPred,
-    GMCCSimItemMeanPred,
+    GMCCSimGlobalMeanPred,
 )
 from lenskit.basic import BiasScorer
 from lenskit.batch import BatchPipelineRunner
@@ -88,7 +89,7 @@ MODELS: dict[str, Callable[[], Component]] = {
     "gmcc-itemknn": lambda: GMCCItemKNNScorer(
         max_nbrs=K, min_sim=MIN_SIM, feedback="explicit"
     ),
-    "gmcc-sim+itemmean": lambda: GMCCSimItemMeanPred(
+    "gmcc-sim+mupred": lambda: GMCCSimGlobalMeanPred(
         max_nbrs=K, min_sim=MIN_SIM, feedback="explicit"
     ),
     "globalcos+itemmean": lambda: GlobalCosItemMeanPred(
@@ -98,7 +99,7 @@ MODELS: dict[str, Callable[[], Component]] = {
 KNN_MODELS = (
     "itemknn",
     "gmcc-itemknn",
-    "gmcc-sim+itemmean",
+    "gmcc-sim+mupred",
     "globalcos+itemmean",
 )
 

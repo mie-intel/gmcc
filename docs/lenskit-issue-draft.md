@@ -7,8 +7,10 @@
 >   bisa dijalankan orang lain, jadi repo-nya perlu publik dulu.
 > - Cek dulu apakah lkpy punya template issue atau lebih suka GitHub
 >   Discussions untuk usulan fitur.
-> - Semua angka berasal dari `benchmarks/movielens100k/results/` (commit
->   `7fe6126`). Kalau benchmark diulang, perbarui angkanya.
+> - Semua angka berasal dari `benchmarks/movielens100k/results/folds-full.csv`.
+>   Kalau benchmark diulang, perbarui angkanya. Nama model di benchmark:
+>   `itemknn` = `itemknn`, `gmcc` = `gmcc-itemknn`, `globalcos` =
+>   `globalcos+itemmean`, μ-prediction = `gmcc-sim+mupred`.
 > - Sebelum kirim, putuskan apakah author makalah (Slamet Wiyono) ikut
 >   di-mention atau cukup disitasi.
 
@@ -69,6 +71,10 @@ similarity:
 | `globalcos` | global-μ-centred cosine over full vectors (a minimal `center="global"`) |
 | `gmcc` | exact GMCC: global-μ centring, co-rated (`U_ij`) denominator |
 
+The `gmcc` row is exactly the third-party scorer
+`gmcc.lenskit.GMCCItemKNNScorer`. The `globalcos` row is a benchmark-only
+implementation of option (1) below.
+
 To check that the comparison is fair, I re-implemented stock item-kNN inside
 the same harness. It reproduces `ItemKNNScorer` on fold 0: RMSE 0.88184 vs
 0.88182, with identical coverage.
@@ -79,7 +85,7 @@ is better. The bracket is the number of folds won, out of 5.
 | *f* | stock RMSE | `globalcos` | `gmcc` |
 |---:|---:|---:|---:|
 | 1.0  | 0.9008 | −0.003 ± 0.005 (4/5) | +0.017 ± 0.005 (0/5) |
-| 0.5  | 0.9591 | −0.006 ± 0.003 (5/5) | +0.005 ± 0.004 (1/5) |
+| 0.5  | 0.9591 | −0.006 ± 0.003 (5/5) | +0.004 ± 0.004 (1/5) |
 | 0.25 | 1.0598 | −0.005 ± 0.014 (3/5) | −0.009 ± 0.012 (3/5) |
 | 0.1  | 1.1761 | −0.007 ± 0.008 (4/5) | −0.017 ± 0.011 (5/5) |
 
@@ -96,8 +102,8 @@ global centring: at *f* = 0.1 it is 0.771 vs 0.741 for stock.
   `BiasScorer` has lower RMSE than every kNN variant, the stock one included.
   The sparse-regime improvement is relative to stock item-kNN.
 - **Prediction must stay item-mean-centred.** I also benchmarked a scorer that
-  uses μ for prediction (`μ + Σ s·(r − μ) / Σ|s|`). It is worse than stock in
-  20/20 cases, by +0.03 to +0.04 RMSE. Per-item effects matter for
+  uses μ for prediction (`μ + Σ s·(r − μ) / Σ|s|`, with GMCC similarity). It
+  is worse than stock in 20/20 cases, by 0.03–0.04 RMSE. Per-item effects matter for
   prediction. In `ItemKNNScorer` the same `item_means` currently serve both
   similarity centring and scoring, so the option must change only the former.
 - **`center="global"` alone is not GMCC.** LensKit's cosine normalises over
