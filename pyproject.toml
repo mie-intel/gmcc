@@ -77,6 +77,12 @@ warn_unused_ignores = true
 module = ["scipy.*"]
 ignore_missing_imports = true
 
+# lenskit is an optional dependency (gmcc[lenskit]); typecheck gmcc.lenskit
+# even when it is not installed (e.g. the core CI job).
+[[tool.mypy.overrides]]
+module = ["lenskit.*"]
+ignore_missing_imports = true
+
 [tool.coverage.run]
 source = ["gmcc"]
 # Vendored verbatim from the author's implementation and exercised as the test

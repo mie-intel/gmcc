@@ -176,9 +176,8 @@ class GMCCItemKNNScorer(Component[ItemList], Trainable):
                 top = np.argpartition(s_nz, s_nz.size - max_nbrs)[-max_nbrs:]
                 s_nz = s_nz[top]
                 r_nz = r_nz[top]
+            # every s_nz is nonzero (nz filters zeros), so denom > 0.
             denom = np.abs(s_nz).sum()
-            if denom == 0.0:
-                continue
             scores[idx] = mu + float((s_nz * r_nz).sum() / denom)
 
         return ItemList(items, scores=scores)

@@ -141,3 +141,46 @@ def test_max_nbrs_caps_neighbors_used():
     out = s(q, ItemList(item_ids=[3]))
     # only top-1 neighbour (item 1) used: 3 + 0.9*(5-3)/0.9 = 5
     assert out.scores()[0] == pytest.approx(5.0)
+
+
+def test_save_nbrs_keeps_top_k_per_row():
+    ds = _toy_dataset()
+    s = GMCCItemKNNScorer(GMCCItemKNNConfig(min_sim=-1.0, save_nbrs=1))
+    s.train(ds)
+    M = ds.interactions().matrix().scipy("rating", layout="csr").T
+    mu = gmcc.global_mean(M)
+    full = np.nan_to_num(
+        gmcc.pairwise_gmcc(M, global_mean=mu, zero_diagonal=True), nan=0.0
+    )
+    # at most one neighbour kept per row
+    assert (s.sim_ != 0).sum(axis=1).max() <= 1
+    # the kept neighbour is the row's maximum similarity
+    for i in range(full.shape[0]):
+        j = int(np.argmax(full[i]))
+        assert s.sim_[i, j] == pytest.approx(full[i, j])
+        others = [k for k in range(full.shape[1]) if k != j]
+        assert np.allclose(s.sim_[i, others], 0.0)
+
+
+def test_known_history_scores_known_target_and_nans_unknown():
+    s = GMCCItemKNNScorer(GMCCItemKNNConfig(min_nbrs=1))
+    s.train(_toy_dataset())
+    s.sim_ = np.zeros_like(s.sim_)
+    i1 = s.items.number(1)
+    i2 = s.items.number(2)
+    s.sim_[i2, i1] = 0.8
+    s.global_mean_ = 3.0
+    hist = ItemList(item_ids=[1], rating=[5.0])
+    q = RecQuery(user_id=99, history_items=hist)
+    out = s(q, ItemList(item_ids=[2, 99999]))  # item 2 known, 99999 unknown
+    sc = out.scores()
+    assert sc[0] == pytest.approx(5.0)  # known target scored
+    assert np.isnan(sc[1])  # unknown target -> t < 0 -> NaN
+
+
+def test_history_without_ratings_scores_nan():
+    s = GMCCItemKNNScorer(GMCCItemKNNConfig())
+    s.train(_toy_dataset())
+    q = RecQuery(user_id=99, history_items=ItemList(item_ids=[1, 2]))
+    out = s(q, ItemList(item_ids=[3]))
+    assert np.isnan(out.scores()).all()
