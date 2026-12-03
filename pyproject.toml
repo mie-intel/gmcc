@@ -1,0 +1,95 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "gmcc"
+dynamic = ["version"]
+description = "Global Mean-Centered Correlation: a variance-reduced similarity measure for sparse, partially observed data."
+readme = "README.md"
+requires-python = ">=3.12"
+license = "MIT"
+license-files = ["LICENSE"]
+keywords = [
+    "similarity",
+    "correlation",
+    "sparse-data",
+    "collaborative-filtering",
+    "recommender-systems",
+]
+authors = [
+    { name = "Slamet Wiyono" },
+]
+# TODO: add the package maintainer's name/email before the first PyPI release.
+maintainers = [
+    { name = "gmcc maintainers" },
+]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Intended Audience :: Science/Research",
+    "License :: OSI Approved :: MIT License",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Topic :: Scientific/Engineering",
+    "Typing :: Typed",
+]
+dependencies = [
+    "numpy>=1.25",
+    "scipy>=1.13",
+]
+
+[project.optional-dependencies]
+# Phase 3: LensKit integration (gmcc.lenskit). Pinned once implemented.
+lenskit = ["lenskit"]
+test = ["pytest>=8", "hypothesis>=6"]
+dev = ["ruff", "mypy", "pytest>=8", "hypothesis>=6"]
+
+[project.urls]
+Homepage = "https://github.com/ocsmartboy/gmcc"
+"Reference implementation" = "https://github.com/ocsmartboy/gmcc"
+Paper = "https://doi.org/10.1016/j.ins.2026.123502"
+
+[tool.hatch.version]
+path = "src/gmcc/__init__.py"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/gmcc"]
+
+[tool.ruff]
+line-length = 88
+src = ["src", "tests"]
+# Vendored verbatim from the author's reference implementation; kept
+# byte-faithful as the test oracle, so not linted or reformatted here.
+extend-exclude = ["src/gmcc/_reference.py", "tests/_baselines.py"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "W"]
+
+[tool.mypy]
+python_version = "3.12"
+packages = ["gmcc"]
+mypy_path = "src"
+strict = true
+warn_unused_ignores = true
+
+[[tool.mypy.overrides]]
+module = ["scipy.*"]
+ignore_missing_imports = true
+
+[tool.coverage.run]
+source = ["gmcc"]
+# Vendored verbatim from the author's implementation and exercised as the test
+# oracle (golden tests); its internal loop is not line-covered on purpose.
+omit = ["*/gmcc/_reference.py"]
+
+[tool.coverage.report]
+exclude_also = [
+    "if __name__ == .__main__.:",
+    "if TYPE_CHECKING:",
+    "raise AssertionError",
+]
+
+[tool.pytest.ini_options]
+addopts = "--doctest-modules --doctest-glob='*.md'"
+testpaths = ["tests", "src"]
