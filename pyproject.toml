@@ -41,7 +41,7 @@ dependencies = [
 
 [project.optional-dependencies]
 # Phase 3: LensKit integration (gmcc.lenskit). Pinned once implemented.
-lenskit = ["lenskit"]
+lenskit = ["lenskit>=2026.5"]
 test = ["pytest>=8", "hypothesis>=6"]
 dev = ["ruff", "mypy", "pytest>=8", "hypothesis>=6"]
 
