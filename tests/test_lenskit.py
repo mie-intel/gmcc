@@ -83,19 +83,44 @@ def test_single_positive_neighbor_returns_that_rating():
     i1 = s.items.number(1)
     i2 = s.items.number(2)
     s.sim_[i2, i1] = 0.8
-    s.global_mean_ = 3.0
+    s.item_means_ = np.full_like(s.item_means_, 3.0)
     hist = ItemList(item_ids=[1], rating=[5.0])
     q = RecQuery(user_id=99, history_items=hist)
     out = s(q, ItemList(item_ids=[2]))
-    # mu + 0.8*(5-3)/0.8 = 3 + 2 = 5
+    # m_2 + 0.8*(5 - m_1)/0.8 = 3 + 2 = 5
     assert out.scores()[0] == pytest.approx(5.0)
+
+
+def test_train_stores_item_means():
+    s = GMCCItemKNNScorer(GMCCItemKNNConfig())
+    s.train(_toy_dataset())
+    # item 1: (5+4+1)/3, item 2: (3+3+2)/3, item 3: (2+5+4)/3
+    expected = {1: 10 / 3, 2: 8 / 3, 3: 11 / 3}
+    for item, mean in expected.items():
+        assert s.item_means_[s.items.number(item)] == pytest.approx(mean)
+
+
+def test_prediction_is_item_mean_centred():
+    # r_hat(u, i) = m_i + sum_j s(i,j) (r_uj - m_j) / sum_j |s(i,j)|
+    s = GMCCItemKNNScorer(GMCCItemKNNConfig(min_nbrs=1))
+    s.train(_toy_dataset())
+    s.sim_ = np.zeros_like(s.sim_)
+    i1, i2, i3 = (s.items.number(i) for i in (1, 2, 3))
+    s.sim_[i3, i1] = 0.6
+    s.sim_[i3, i2] = 0.2
+    s.item_means_[[i1, i2, i3]] = [4.0, 2.0, 3.5]
+    s.global_mean_ = 100.0  # must not enter the prediction
+    hist = ItemList(item_ids=[1, 2], rating=[5.0, 1.0])
+    q = RecQuery(user_id=99, history_items=hist)
+    out = s(q, ItemList(item_ids=[3]))
+    # 3.5 + (0.6*(5-4) + 0.2*(1-2)) / (0.6+0.2) = 3.5 + 0.4/0.8 = 4.0
+    assert out.scores()[0] == pytest.approx(4.0)
 
 
 def test_no_usable_neighbors_scores_nan():
     s = GMCCItemKNNScorer(GMCCItemKNNConfig())
     s.train(_toy_dataset())
     s.sim_ = np.zeros_like(s.sim_)  # no neighbours anywhere
-    s.global_mean_ = 3.0
     hist = ItemList(item_ids=[1], rating=[5.0])
     q = RecQuery(user_id=99, history_items=hist)
     out = s(q, ItemList(item_ids=[2]))
@@ -113,7 +138,6 @@ def test_empty_history_scores_nan():
 def test_unknown_target_and_unknown_history_score_nan():
     s = GMCCItemKNNScorer(GMCCItemKNNConfig())
     s.train(_toy_dataset())
-    s.global_mean_ = 3.0
     # history item 999 unknown -> no usable neighbours -> NaN for any target
     q = RecQuery(user_id=99, history_items=ItemList(item_ids=[999], rating=[5.0]))
     out = s(q, ItemList(item_ids=[1, 12345]))
@@ -135,7 +159,7 @@ def test_max_nbrs_caps_neighbors_used():
     i3 = s.items.number(3)
     s.sim_[i3, i1] = 0.9  # strongest
     s.sim_[i3, i2] = 0.1
-    s.global_mean_ = 3.0
+    s.item_means_ = np.full_like(s.item_means_, 3.0)
     hist = ItemList(item_ids=[1, 2], rating=[5.0, 1.0])
     q = RecQuery(user_id=99, history_items=hist)
     out = s(q, ItemList(item_ids=[3]))
@@ -169,7 +193,7 @@ def test_known_history_scores_known_target_and_nans_unknown():
     i1 = s.items.number(1)
     i2 = s.items.number(2)
     s.sim_[i2, i1] = 0.8
-    s.global_mean_ = 3.0
+    s.item_means_ = np.full_like(s.item_means_, 3.0)
     hist = ItemList(item_ids=[1], rating=[5.0])
     q = RecQuery(user_id=99, history_items=hist)
     out = s(q, ItemList(item_ids=[2, 99999]))  # item 2 known, 99999 unknown

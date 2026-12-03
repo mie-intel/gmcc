@@ -9,7 +9,8 @@ never pulls in ``lenskit`` or ``torch``; import it explicitly::
 It provides an item-based k-NN scorer that follows LensKit's public component
 API (:class:`lenskit.pipeline.Component`, :class:`lenskit.training.Trainable`,
 a Pydantic config) while using Global Mean-Centered Correlation for item-item
-similarity and a global-mean-centered weighted average for prediction.
+similarity. Prediction is the same item-mean-centred weighted average as
+LensKit's stock item-kNN, so only the similarity differs.
 
 See :func:`gmcc.pairwise_gmcc` for the similarity and the paper cited in the
 package README for the definition.
@@ -69,11 +70,17 @@ class GMCCItemKNNScorer(Component[ItemList], Trainable):
     Similarity is the GMCC item-item matrix (:func:`gmcc.pairwise_gmcc`):
     centring on a single global mean ``mu`` and a co-observed (``I_uv``)
     denominator, rather than LensKit's per-item-mean, full-vector cosine.
-    Prediction is the standard item-k-NN weighted average, centred on ``mu``::
+    Prediction is the standard item-k-NN weighted average, centred on each
+    item's training mean ``m`` exactly as in LensKit's
+    :class:`~lenskit.knn.ItemKNNScorer`::
 
-        r_hat(u, i) = mu + sum_j s(i, j) (r_uj - mu) / sum_j |s(i, j)|
+        r_hat(u, i) = m_i + sum_j s(i, j) (r_uj - m_j) / sum_j |s(i, j)|
 
-    over the user's rated items ``j`` that are neighbours of ``i``.
+    over the user's rated items ``j`` that are neighbours of ``i``. GMCC
+    defines the similarity only; ``mu`` is used for the similarity and not
+    for prediction. (Centring the prediction on ``mu`` was measured to be
+    worse than stock item-kNN on MovieLens 100K at every sparsity level; see
+    ``benchmarks/movielens100k``.)
 
     Explicit feedback only. The trained similarity matrix is dense
     (``n_items x n_items``), so memory grows with the square of the catalogue;
@@ -88,7 +95,9 @@ class GMCCItemKNNScorer(Component[ItemList], Trainable):
     items: Vocabulary
     "Vocabulary of item IDs, in the row/column order of :attr:`sim_`."
     global_mean_: float
-    "Global mean mu over the observed training ratings."
+    "Global mean mu over the observed training ratings (used for similarity)."
+    item_means_: np.ndarray
+    "Per-item mean training rating (float64), in :attr:`items` order; 0 if unrated."
     sim_: np.ndarray
     "Dense item-item GMCC similarity matrix (float64), thresholded and pruned."
 
@@ -126,8 +135,15 @@ class GMCCItemKNNScorer(Component[ItemList], Trainable):
             drop = np.argpartition(sim, cut - 1, axis=1)[:, :cut]
             np.put_along_axis(sim, drop, 0.0, axis=1)
 
+        # per-item means for the prediction baseline, as in stock item-kNN.
+        counts = np.diff(item_user.indptr)
+        sums = np.asarray(item_user.sum(axis=1), dtype=np.float64).ravel()
+        item_means = np.zeros(item_user.shape[0], dtype=np.float64)
+        np.divide(sums, counts, out=item_means, where=counts > 0)
+
         self.items = data.items
         self.global_mean_ = float(mu)
+        self.item_means_ = item_means
         self.sim_ = sim
 
     def __call__(self, query: QueryInput, items: ItemList) -> ItemList:
@@ -155,10 +171,10 @@ class GMCCItemKNNScorer(Component[ItemList], Trainable):
         ri_nums = ri_nums[valid]
         if ri_nums.size == 0:
             return ItemList(items, scores=scores)
-        ri_centered = ri_vals[valid].astype(np.float64) - self.global_mean_
+        means = self.item_means_
+        ri_centered = ri_vals[valid].astype(np.float64) - means[ri_nums]
 
         ti_nums = items.numbers(vocabulary=self.items, missing="negative")
-        mu = self.global_mean_
         max_nbrs = self.config.max_nbrs
         min_nbrs = self.config.min_nbrs
 
@@ -178,6 +194,6 @@ class GMCCItemKNNScorer(Component[ItemList], Trainable):
                 r_nz = r_nz[top]
             # every s_nz is nonzero (nz filters zeros), so denom > 0.
             denom = np.abs(s_nz).sum()
-            scores[idx] = mu + float((s_nz * r_nz).sum() / denom)
+            scores[idx] = means[t] + float((s_nz * r_nz).sum() / denom)
 
         return ItemList(items, scores=scores)

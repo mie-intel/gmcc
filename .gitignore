@@ -18,6 +18,7 @@ htmlcov/
 
 # Datasets are not committed (see CLAUDE.md section 3)
 data/raw/
+benchmarks/*/data/
 
 # Development
 .claude/
